@@ -3,6 +3,7 @@
 #pragma once
 // Plain C headers only, like the real wiringPi.h (C++ headers here would leak names such as
 // std::ratio into lab code that uses `using namespace std`).
+#include <stdint.h>   // the real header chain provides uint16_t etc.
 #include <time.h>
 #include <unistd.h>
 
