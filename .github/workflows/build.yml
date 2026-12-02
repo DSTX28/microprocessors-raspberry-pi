@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  host:
+    name: Compile all labs + unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile every lab against stub wiringPi headers
+        run: ci/build_all.sh
+      - name: Stopwatch helper unit tests
+        run: |
+          g++ -std=c++14 -Wall -o test_lab_util tests/test_lab_util.cpp
+          ./test_lab_util
+      - name: Shell scripts parse
+        run: for f in lab1-arm-assembly-and-gpio/src/*.sh; do bash -n "$f"; done
+
+  arm:
+    name: Lab 1 on ARM (cross-compile + QEMU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM toolchain and QEMU
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf qemu-user
+      - name: Build
+        run: |
+          cd lab1-arm-assembly-and-gpio/src
+          arm-linux-gnueabihf-gcc -o asm_fixed Lab1EX3_1.s
+          arm-linux-gnueabihf-gcc -o asm_submitted ../../tests/fixtures/Lab1EX3_1_submitted.s
+          arm-linux-gnueabihf-g++ -o cpp Lab1EX3_2.cpp
+      - name: Revised assembly prints 70, even when stdout is a pipe
+        run: |
+          out=$(qemu-arm -L /usr/arm-linux-gnueabihf lab1-arm-assembly-and-gpio/src/asm_fixed | cat)
+          echo "output: '$out'"; test "$out" = "70"
+      - name: C++ version prints 70
+        run: |
+          out=$(qemu-arm -L /usr/arm-linux-gnueabihf lab1-arm-assembly-and-gpio/src/cpp | cat)
+          echo "output: '$out'"; test "$out" = "70"
+      - name: Submitted version loses its output when piped (documents the bug)
+        run: |
+          out=$(qemu-arm -L /usr/arm-linux-gnueabihf lab1-arm-assembly-and-gpio/src/asm_submitted | cat || true)
+          echo "output: '$out'"; test -z "$out"

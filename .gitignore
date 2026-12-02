@@ -1,0 +1,5 @@
+*.o
+*.i
+*.out
+.DS_Store
+test_lab_util
